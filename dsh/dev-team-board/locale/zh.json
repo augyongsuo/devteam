@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "dev-team 看板",
+    "description": "在 DSH 设置里直接查看 dev-team 工作流的项目看板：看板列、任务树、拓扑三个视图。可从工作区路径自动读取 .workflow/board-data.js（每 5 秒自刷新），读取失败时降级为手动粘贴数据。"
+  }
+}

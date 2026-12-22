@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>dev-team 看板</title>
+<style>
+:root{
+  --bg:#f6f7f9;--card:#fff;--line:#e2e8f0;--ink:#0f172a;--dim:#64748b;
+  --todo:#f1f5f9;--doing:#dbeafe;--review:#ede9fe;--rework:#ffedd5;
+  --blocked:#fee2e2;--recheck:#fef9c3;--need_perm:#fae8ff;--interrupted:#e2e8f0;
+  --done:#dcfce7;--skipped:#e2e8f0;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:system-ui,"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;font-size:14px}
+header{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;padding:14px 20px;background:var(--card);
+  border-bottom:1px solid var(--line);position:sticky;top:0;z-index:3}
+header h1{font-size:17px;margin:0}
+header .meta{color:var(--dim);font-size:12.5px}
+.tabs{display:flex;gap:6px;margin-left:auto}
+.tabs button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:5px 14px;cursor:pointer;font-size:13.5px}
+.tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+main{padding:18px 20px;max-width:1400px}
+.bar{height:9px;border-radius:5px;background:var(--todo);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:#22c55e}
+.empty{color:var(--dim);padding:30px 0;text-align:center}
+.nextline{background:#0f172a;color:#fff;border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:14px}
+.nextline b{color:#86efac}
+.banner{border-radius:10px;padding:10px 14px;font-size:13.5px;margin-bottom:14px;background:#fef3c7;color:#78350f;border:1px solid #fcd34d}
+.banner.now{background:#fee2e2;color:#7f1d1d;border-color:#fca5a5}
+.banner.paused{background:#e2e8f0;color:#1e293b;border-color:#cbd5e1}
+/* 看板 */
+.board{display:flex;flex-direction:column;gap:22px}
+.stepline{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.stepline h2{font-size:15px;margin:0 0 2px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.stepline h2 .how,.stepline h2 .why{font-size:12px;font-weight:400;color:var(--dim)}
+.groups{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}
+.gchip{border-radius:8px;padding:4px 10px;font-size:12.5px;border:1px solid rgba(15,23,42,.12);cursor:pointer;background:#f8fafc}
+.gchip:hover{outline:2px solid #0f172a}
+.gchip b{font-size:13px}
+.gchip.done{background:var(--done)}
+.gchip.doing{background:var(--doing)}
+.skipped{color:var(--dim);font-size:12px;margin-top:6px}
+.cols{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:10px}
+.col h3{font-size:12.5px;margin:0 0 6px;color:var(--dim);font-weight:600}
+.col .cards{display:flex;flex-direction:column;gap:6px;min-height:34px}
+.card{border-radius:8px;padding:7px 9px;font-size:12.5px;line-height:1.45;cursor:default;border:1px solid rgba(15,23,42,.08)}
+.card b{font-size:13px}
+.card .sub{color:#475569}
+.card:hover{outline:2px solid #0f172a}
+.s-todo{background:var(--todo)}.s-doing{background:var(--doing)}.s-review{background:var(--review)}
+.s-rework{background:var(--rework)}.s-blocked{background:var(--blocked)}.s-recheck{background:var(--recheck)}
+.s-need_perm{background:var(--need_perm)}.s-interrupted{background:var(--interrupted);border-style:dashed}
+.s-done{background:var(--done)}.s-skipped{background:var(--skipped);text-decoration:line-through}
+/* 任务树 */
+.tree{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 14px}
+.tree details{border-top:1px dashed var(--line);padding:8px 0}
+.tree details:first-of-type{border-top:0}
+.tree details details{margin-left:18px;border-top:1px dotted var(--line)}
+.tree summary{cursor:pointer;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.tree summary .pc{color:var(--dim);font-size:12.5px}
+.tree ul{list-style:none;margin:6px 0 0;padding-left:6px}
+.tree li{padding:4px 0;font-size:13px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;cursor:pointer}
+.pill{font-size:11.5px;border-radius:20px;padding:1px 9px;white-space:nowrap}
+.pchip{font-size:11px;border-radius:6px;padding:1px 6px;background:#eef2ff;color:#3730a3;white-space:nowrap}
+.cchip{font-size:11px;border-radius:6px;padding:1px 6px;background:#fff7ed;color:#9a3412;white-space:nowrap}
+.tier-l{background:#ecfdf5;color:#047857}.tier-m{background:#eff6ff;color:#1d4ed8}.tier-h{background:#fff7ed;color:#c2410c}
+.dep{color:var(--dim);font-size:12px}
+/* 拓扑 */
+.topo{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;overflow:auto}
+.topo svg{min-width:100%}
+.topo .junc{cursor:pointer}
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--dim);font-size:12.5px;margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px;border:1px solid rgba(15,23,42,.15)}
+/* 详情浮层 */
+#mask{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;z-index:9}
+#detail{position:fixed;z-index:10;background:var(--card);border-radius:12px;max-width:640px;width:92%;
+  max-height:82vh;overflow:auto;padding:18px 20px;display:none;left:50%;top:50%;transform:translate(-50%,-50%);
+  box-shadow:0 18px 60px rgba(15,23,42,.25)}
+#detail h2{margin:0 0 4px;font-size:16px}
+#detail .close{float:right;border:0;background:var(--todo);border-radius:8px;padding:4px 12px;cursor:pointer}
+#detail dl{margin:0;display:grid;grid-template-columns:96px 1fr;gap:4px 10px;font-size:13px}
+#detail dt{color:var(--dim)}
+#detail dd{margin:0}
+#detail ul{margin:0;padding-left:18px}
+#detail .warn{color:#9a3412}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">看板</h1>
+  <span class="meta" id="meta"></span>
+  <div class="tabs">
+    <button data-v="board" class="on">看板</button>
+    <button data-v="tree">任务树</button>
+    <button data-v="topo">拓扑</button>
+  </div>
+</header>
+<main id="main"></main>
+<div id="mask"></div>
+<div id="detail"></div>
+<script>
+"use strict";
+var COLS=[["todo","待开始"],["doing","进行中"],["review","待审查"],["rework","打回修改"],["done","已完成"],["attention","需你处理"]];
+var ATTENTION=["blocked","recheck","need_perm"];
+var SL={"todo":"待开始","interrupted":"被中断","doing":"进行中","review":"待审查","rework":"打回修改","blocked":"阻塞","recheck":"待复核","need_perm":"等权限","done":"已完成","skipped":"已跳过"};
+var SHOWN=["todo","interrupted","doing","review","rework","blocked","recheck","need_perm","done","skipped"];
+var view="board";
+function h(tag,attrs,text){var e=document.createElement(tag);if(attrs)for(var k in attrs){if(k==="cls")e.className=attrs[k];else e.setAttribute(k,attrs[k])}if(text!==undefined)e.textContent=text;return e}
+function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
+function inColumn(t,col){
+  if(col==="attention")return ATTENTION.indexOf(t.status)>=0;
+  if(col==="todo")return t.status==="todo"||t.status==="interrupted";
+  return t.status===col;
+}
+function how(s){return s.dispatch==="lead"?"直属部分交给牵头对话":"直属部分由总调度直管"}
+function banner(D){
+  var s=D.stop;
+  if(D.phase==="stopping"&&s){
+    var m=(s.mode==="now"?"立即停止":"收尾停止")+(s.all?"（全部）":"");
+    return {cls:s.mode==="now"?"now":"",text:m+"进行中。原因："+s.reason};
+  }
+  if(D.phase==="paused"&&s){
+    return {cls:"paused",text:"已暂停。上次是"+(s.mode==="now"?"立即停止":"收尾停止")+"，原因："+s.reason+"。对总调度说「继续」可恢复"};
+  }
+  if(D.plan_change)return {cls:"",text:"改计划中："+D.plan_change.reason};
+  if(D.quota&&D.quota.length&&D.quota_line)return {cls:"now",text:D.quota_line+" 用户已经换了套餐：在总调度对话里说「继续」，它会运行 wf.py quota --clear。"};
+  if(D.asks_open&&D.asks_open.length){
+    var parts=D.asks_open.slice(0,3).map(function(a){return "#"+a.n+" "+(a.from||"")+(a.task?" → "+a.task:"")+"："+(a.text||"")});
+    return {cls:"",text:"有 "+D.asks_open.length+" 件事在等用户答复（在总调度对话里处理，wf.py inbox）："+parts.join(" ｜ ").slice(0,320)};
+  }
+  return null;
+}
+var DOWN_KIND={quota:"额度用尽",balance:"余额不足",busy:"模型繁忙",transient:"模型繁忙或网络不稳"};
+var lastKey="";  // 上次画过的数据指纹：数据没变就不重画，免得把滚动位置重置
+function render(force){
+  var D=window.WF_DATA;if(!D){document.getElementById("main").textContent="数据还没生成（board-data.js 缺失）。运行 wf.py board 重画。";return}
+  var copy={};for(var k in D)if(k!=="generated_at")copy[k]=D[k];
+  var key=JSON.stringify(copy);
+  if(!force&&key===lastKey)return;
+  lastKey=key;
+  var p=D.progress||{};
+  document.getElementById("title").textContent=(D.project||"项目")+" · dev-team 看板";
+  document.getElementById("meta").textContent=
+    "阶段 "+(D.phase_label||D.phase)+" ｜ 计划 v"+D.plan_version+" ｜ 已完成 "+(p.done||0)+"/"+(p.total||0)+
+    " ｜ 并行上限 "+D.max_parallel+" ｜ 生成于 "+(D.generated_at||"")+"（每 5 秒自动刷新）";
+  var m=document.getElementById("main");m.innerHTML="";
+  var b=banner(D);
+  if(b){var be=h("div",{cls:"banner "+b.cls});be.textContent=b.text;m.appendChild(be)}
+  var nx=h("div");nx.className="nextline";
+  nx.innerHTML="下一批：<b>"+esc(D.next&&D.next.message||"")+"</b>";
+  m.appendChild(nx);
+  if(view==="board")m.appendChild(renderBoard(D));
+  else if(view==="tree")m.appendChild(renderTree(D));
+  else m.appendChild(renderTopo(D));
+}
+function statusPill(t){
+  return "<span class='pill s-"+t.status+"'>"+esc(SL[t.status]||t.status)+(t.reject_count?" · 打回 "+t.reject_count+" 次":"")+(t.worker_down?" · worker 已停":"")+"</span>";
+}
+function card(t){
+  var c=h("div",{cls:"card s-"+t.status,"data-id":t.id});
+  var line1=h("div");
+  line1.innerHTML=(t.parent?"<span class='pchip'>"+esc(t.parent)+"</span> ":"")+"<b>"+esc(t.id)+"</b> "+esc(t.title);
+  c.appendChild(line1);
+  var bits=[t.tier_label?("难度"+t.tier_label):null,t.review_round?("审查"+t.review_round+"轮"):null,
+            t.parallel_group?("并行组 "+t.parallel_group):null,t.interrupt==="critical"?"难收拾":null].filter(Boolean);
+  if(t.status==="blocked"&&t.block_reason)bits.push(t.block_reason);
+  if(t.status==="interrupted")bits.push("改动留在工作区，未提交");
+  if(t.worker_down)bits.push("worker 已停（"+(DOWN_KIND[t.worker_down.kind]||t.worker_down.kind||"原因不详")+(t.worker_down.until?"，预计 "+String(t.worker_down.until).slice(0,16).replace("T"," ")+" 恢复":"")+"）");
+  c.appendChild(h("div",{cls:"sub"},bits.join(" · ")));
+  c.addEventListener("click",function(){showDetail(t.id)});
+  return c;
+}
+function groupChip(g){
+  var el=h("span",{cls:"gchip "+g.status,"data-id":g.id});
+  el.innerHTML="<b>"+esc(g.id)+"</b> "+esc(g.title)+" · "+g.progress.done+"/"+g.progress.total+" · 牵头对话";
+  el.addEventListener("click",function(){showGroup(g.id)});
+  return el;
+}
+function renderBoard(D){
+  var w=h("div");w.className="board";
+  if(!D.tasks.length){w.appendChild(h("div",{cls:"empty"},"还没有导入任务树。等规划对话定稿。"));return w}
+  D.steps.forEach(function(s){
+    var box=h("div");box.className="stepline";
+    var pr=s.progress||{},pc=pr.total?Math.round(100*pr.done/pr.total):0;
+    var head=h("h2");
+    head.appendChild(h("span",null,s.id+" "+s.title));
+    head.appendChild(h("span",{cls:"how"},"｜"+how(s)+"｜"+pr.done+"/"+pr.total));
+    if(s.dispatch_reason)head.appendChild(h("span",{cls:"why"},"（"+s.dispatch_reason+"）"));
+    box.appendChild(head);
+    var bar=h("div",{cls:"bar"});var fill=h("i");fill.style.width=pc+"%";bar.appendChild(fill);box.appendChild(bar);
+    if(s.groups.length){
+      var gs=h("div",{cls:"groups"});s.groups.forEach(function(g){gs.appendChild(groupChip(g))});box.appendChild(gs);
+    }
+    var mine=D.tasks.filter(function(t){return t.step===s.id});
+    var cols=h("div",{cls:"cols"});
+    COLS.forEach(function(c){
+      var col=h("div",{cls:"col"});col.appendChild(h("h3",null,c[1]));
+      var cards=h("div",{cls:"cards"});
+      mine.filter(function(t){return inColumn(t,c[0])}).forEach(function(t){cards.appendChild(card(t))});
+      col.appendChild(cards);cols.appendChild(col);
+    });
+    box.appendChild(cols);
+    var skipped=mine.filter(function(t){return t.status==="skipped"});
+    if(skipped.length){
+      box.appendChild(h("div",{cls:"skipped"},"已跳过："+skipped.map(function(t){return t.id+" "+t.title}).join("、")));
+    }
+    w.appendChild(box);
+  });
+  return w;
+}
+function leafRow(t){
+  var li=h("li");
+  li.appendChild(h("span",{cls:"pill tier-"+(t.tier==="light"?"l":t.tier==="mid"?"m":"h")},t.tier_label||t.tier));
+  var name=h("span");
+  name.innerHTML="<b>"+esc(t.id)+"</b> "+esc(t.title)+"　"+statusPill(t);
+  li.appendChild(name);
+  if(t.interrupt==="critical")li.appendChild(h("span",{cls:"cchip"},"难收拾"));
+  var extra=[];
+  if(t.parallel_group)extra.push("并行组 "+t.parallel_group+"（同时进行）");
+  if(t.depends_on.length)extra.push("先完成："+t.depends_on.join("、"));
+  li.appendChild(h("span",{cls:"dep"},extra.join("｜")));
+  li.addEventListener("click",function(){showDetail(t.id)});
+  return li;
+}
+function renderTree(D){
+  var w=h("div");w.className="tree";
+  if(!D.tasks.length){w.appendChild(h("div",{cls:"empty"},"还没有导入任务树。"));return w}
+  D.steps.forEach(function(s){
+    var d=h("details");
+    var pr=s.progress||{};
+    if(pr.done<pr.total)d.open=true;  // 没做完的大步骤默认展开，一进来就能看到树
+    var sum=h("summary");
+    sum.innerHTML="<b>"+esc(s.id)+" "+esc(s.title)+"</b><span class='pc'>｜"+how(s)+"｜"+pr.done+"/"+pr.total+
+      (s.dispatch_reason?"｜"+esc(s.dispatch_reason):"")+"</span>";
+    d.appendChild(sum);
+    var ul=h("ul");
+    D.tasks.filter(function(t){return t.step===s.id&&!t.parent}).forEach(function(t){ul.appendChild(leafRow(t))});
+    d.appendChild(ul);
+    s.groups.forEach(function(g){
+      var gd=h("details");if(g.status!=="done")gd.open=true;
+      var gs=h("summary");
+      gs.innerHTML="<b>"+esc(g.id)+" "+esc(g.title)+"</b><span class='pc'>｜父任务｜牵头对话｜"+g.progress.done+"/"+g.progress.total+
+        "｜"+esc(g.status_label)+"</span>";
+      gd.appendChild(gs);
+      var gul=h("ul");
+      D.tasks.filter(function(t){return t.parent===g.id}).forEach(function(t){gul.appendChild(leafRow(t))});
+      gd.appendChild(gul);
+      d.appendChild(gd);
+    });
+    w.appendChild(d);
+  });
+  return w;
+}
+function renderTopo(D){
+  var w=h("div");w.className="topo";
+  if(!D.topology_svg){w.appendChild(h("div",{cls:"empty"},"没有拓扑数据。"));return w}
+  var holder=h("div");holder.innerHTML=D.topology_svg;
+  w.appendChild(holder);
+  var lg=h("div",{cls:"legend"});
+  SHOWN.forEach(function(s){if(D.progress&&D.progress[s])lg.innerHTML+="<span><i class='s-"+s+"'></i>"+esc(SL[s])+"（"+D.progress[s]+"）</span>"});
+  lg.innerHTML+="<span><i style='background:#eef2ff;border-color:#6366f1;border-style:dashed'></i>父任务汇总块（虚线框是并行组）</span>";
+  w.appendChild(lg);
+  holder.addEventListener("click",function(ev){
+    var g=ev.target.closest("g.node");if(g){showDetail(g.getAttribute("data-id"));return}
+    var j=ev.target.closest("g.junc");if(j){showGroup(j.getAttribute("data-id"));return}
+  });
+  return w;
+}
+function findTask(id){var D=window.WF_DATA;return D.tasks.find(function(x){return x.id===id})}
+function openPanel(html){
+  var d=document.getElementById("detail");
+  d.innerHTML="<button class='close' onclick='closePanel()'>关闭</button>"+html;
+  d.style.display="block";document.getElementById("mask").style.display="block";
+}
+function closePanel(){
+  document.getElementById("detail").style.display="none";document.getElementById("mask").style.display="none";
+}
+function list(items){return items&&items.length?"<ul style='margin:0;padding-left:18px'>"+items.map(function(x){return "<li>"+esc(x)+"</li>"}).join("")+"</ul>":"无"}
+function showDetail(id){
+  var t=findTask(id);if(!t)return;
+  var how=t.depends_on.length?t.depends_on.join("、"):"无";
+  var html="<h2>"+esc(t.id)+" "+esc(t.title)+"</h2><dl>"+
+    "<dt>状态</dt><dd>"+statusPill(t)+"</dd>"+
+    "<dt>难度</dt><dd>"+esc(t.tier_label||t.tier)+"</dd>"+
+    "<dt>大步骤</dt><dd>"+esc(t.step)+"</dd>"+
+    (t.parent?"<dt>父任务</dt><dd>"+esc(t.parent)+"（由它的牵头对话派发）</dd>":"")+
+    "<dt>并行组</dt><dd>"+(t.parallel_group?esc(t.parallel_group)+"（和同组成员同时进行）":"无，单独进行")+"</dd>"+
+    "<dt>必须先完成</dt><dd>"+esc(how)+"</dd>"+
+    (t.interrupt==="critical"?"<dt>难收拾</dt><dd class='warn'>立即停止时放行到完成。"+esc(t.why_critical||"")+"</dd>":"")+
+    (t.status==="interrupted"?"<dt>被中断</dt><dd class='warn'>上次停止时被停掉，改动留在工作区、没有提交。恢复时优先接着做</dd>":"")+
+    (t.status==="blocked"&&t.block_reason?"<dt>阻塞原因</dt><dd>"+esc(t.block_reason)+"</dd>":"")+
+    "<dt>目标</dt><dd>"+esc(t.goal)+"</dd>"+
+    "<dt>验收标准</dt><dd>"+list(t.acceptance)+"</dd>"+
+    "<dt>涉及范围</dt><dd>"+(t.touches.length?esc(t.touches.join("、")):"未写")+"</dd>"+
+    "<dt>权限</dt><dd>"+list(t.permissions)+"</dd>"+
+    (t.perm_request&&t.perm_request.length?"<dt>申请中</dt><dd class='warn'>"+list(t.perm_request.map(function(x){return x.what}))+"</dd>":"")+
+    (t.grants.length?"<dt>已批准</dt><dd>"+list(t.grants.map(function(g){return g.items.map(function(x){return x.what}).join("、")+"（"+g.by+"）"}))+"</dd>":"")+
+    "<dt>文档</dt><dd>"+["brief","report","review"].map(function(k){return t.files[k]?"<a href='"+esc(t.files[k])+"'>"+esc(t.files[k].split("/").pop())+"</a>":null}).filter(Boolean).join("　")+"</dd>"+
+    "</dl>";
+  openPanel(html);
+}
+function showGroup(id){
+  var D=window.WF_DATA,g=D.groups.find(function(x){return x.id===id});if(!g)return;
+  var kids=D.tasks.filter(function(t){return t.parent===id});
+  openPanel("<h2>"+esc(g.id)+" "+esc(g.title)+"</h2><dl>"+
+    "<dt>类型</dt><dd>父任务（自己不派发）</dd>"+
+    "<dt>状态</dt><dd>"+esc(g.status_label)+"，"+g.progress.done+"/"+g.progress.total+"</dd>"+
+    "<dt>大步骤</dt><dd>"+esc(g.step)+"</dd>"+
+    "<dt>总目标</dt><dd>"+esc(g.goal||"未写")+"</dd>"+
+    "<dt>派发</dt><dd>由一个牵头对话负责，子任务只有它能派</dd>"+
+    "<dt>子任务</dt><dd><ul style='margin:0;padding-left:18px'>"+kids.map(function(t){return "<li><b>"+esc(t.id)+"</b> "+esc(t.title)+"　"+statusPill(t)+"</li>"}).join("")+"</ul></dd>"+
+    "</dl>");
+}
+document.getElementById("mask").addEventListener("click",closePanel);
+document.querySelectorAll(".tabs button").forEach(function(b){
+  b.addEventListener("click",function(){
+    view=b.getAttribute("data-v");
+    document.querySelectorAll(".tabs button").forEach(function(x){x.classList.toggle("on",x===b)});
+    render(true);
+  });
+});
+function loadData(){
+  var old=document.getElementById("wfdata");if(old)old.remove();
+  var s=document.createElement("script");
+  s.id="wfdata";s.src="board-data.js?t="+Date.now();
+  s.onload=render;s.onerror=function(){document.getElementById("main").textContent="读不到 board-data.js"};
+  document.body.appendChild(s);
+}
+loadData();
+setInterval(loadData,5000);
+</script>
+</body>
+</html>

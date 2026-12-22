@@ -1,0 +1,38 @@
+{
+  "_说明": "权限策略。改完保存，对之后派发的任务生效。各项含义见插件 README 的「权限」一节。",
+  "defaults": {
+    "_说明": "所有 worker 的基础许可。规划师给某个任务单独写了 permissions 的类别，会在这里的基础上加宽。",
+    "network": "none",
+    "_network取值": "none 不联网；install 只用包管理器装依赖；full 任意联网",
+    "outside_read": [],
+    "_outside_read说明": "要读的工作区外路径，例如 [\"D:/sdk\"]",
+    "outside_write": [],
+    "local_heavy": [],
+    "_local_heavy取值": "db-migrate 数据库迁移；docker；ports 开端口；services 起服务；system-config 改系统配置",
+    "external": [],
+    "_external取值": "git-push 推送；deploy 部署；delete-files 删文件；paid-api 付费接口",
+    "credentials": [],
+    "custom": {},
+    "rules": []
+  },
+  "manager_may_approve": [
+    "network-install",
+    "network-full",
+    "outside-read",
+    "local-heavy"
+  ],
+  "_manager_may_approve说明": "worker 运行中申请这些类别时，manager 可以直接批，不用问用户。可填：network-install、network-full、outside-read、outside-write、local-heavy、external、credentials，或自定义类别的名字。",
+  "always_ask_user": [
+    "outside-write",
+    "external",
+    "credentials"
+  ],
+  "_always_ask_user说明": "这些类别的申请必须问用户，manager 不能直接批。同一类别同时出现在两边时，以这里为准。",
+  "custom_categories": {
+    "_示例_可删": {
+      "label": "类别的大白话名字，例如：连接真机或模拟器",
+      "approver": "user"
+    }
+  },
+  "_custom_categories说明": "自定义类别。每一项的键是类别名（英文），label 是大白话名字，approver 填 user（问用户）或 manager（manager 可批）。规划师在任务的 permissions.custom 里用到之前，必须先在这里登记。"
+}

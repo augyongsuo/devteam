@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "dev-team board",
+    "description": "View the dev-team workflow project board inside DSH Settings: board columns, task tree, and topology. Reads .workflow/board-data.js from a workspace path with a 5-second auto refresh, and falls back to manual data paste when that is unavailable."
+  }
+}

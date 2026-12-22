@@ -1,0 +1,8 @@
+# @local/dsh-dev-team-board — insert the Host plugin row.
+#
+# The Host half is a no-op stub: all rendering lives in the Client half
+# (client.js), which registers a Settings section that renders the dev-team
+# project board from .workflow/board-data.js.
+- insert:
+    - id: dev-team-board
+      name: '@local/dsh-dev-team-board'
